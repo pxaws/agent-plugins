@@ -1,0 +1,43 @@
+# Dynamic Instrumentation
+
+Interactive, evidence-based debugging of **running** AWS services using AWS Application Signals Dynamic Instrumentation. Place breakpoints/probes on live code, capture argument/return/local snapshots, and root-cause latency or errors — without redeploying. The skill drives a correlation-based methodology: hypothesize, instrument, observe, correlate, decide.
+
+## Skills
+
+| Skill                     | Purpose                                                                                                                                                                                                                                                           |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dynamic-instrumentation` | Collaborative, confirmation-gated debugging loop over the Application Signals DI tools: propose breakpoints with code snippets, wait for traffic, query snapshots, correlate captured values to the observed problem, and produce a root-cause correlation chain. |
+
+## MCP Servers
+
+| Server                          | Type  | Purpose                                                                                                        |
+| ------------------------------- | ----- | -------------------------------------------------------------------------------------------------------------- |
+| `cloudwatch-applicationsignals` | stdio | The 11 Dynamic Instrumentation tools (create/list/get/delete instrumentation, status checks, snapshot search). |
+
+### MCP setup (required)
+
+The DI tools depend on a **private Application Signals service model** (`api_version 2024-04-15`) and a `DYNAMIC_INSTRUMENTATION_ENDPOINT_URL`. They are **not** in the public release, so the bundled `.mcp.json` is a template — point it at a **local checkout** of the DI-enabled `cloudwatch-applicationsignals-mcp-server`:
+
+1. Edit `.mcp.json` `args` → replace `/absolute/path/to/cloudwatch-applicationsignals-mcp-server` with your local source path.
+2. Set env vars: `AWS_REGION`, `AWS_PROFILE`, `DYNAMIC_INSTRUMENTATION_ENDPOINT_URL`.
+
+Without the DI-enabled build, the 11 DI tools will not be exposed and the skill cannot run.
+
+## Installation
+
+```bash
+/plugin install dynamic-instrumentation@agent-plugins-for-aws
+```
+
+Or test locally:
+
+```bash
+claude --plugin-dir ./plugins/dynamic-instrumentation
+```
+
+## Examples
+
+- "Why is `checkout` slow in production? Set a breakpoint on the internal pricing function and confirm with snapshot data."
+- "Capture the arguments to `authorize()` in the FraudService and find which orderId has a duplicate paymentRef."
+- "This request intermittently returns 403 — instrument the auth check and compare snapshots between passing and failing calls."
+- "Debug this live service without redeploying — place a line-level breakpoint after the cache-key assignment and capture the local."

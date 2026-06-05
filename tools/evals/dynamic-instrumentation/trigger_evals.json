@@ -1,0 +1,50 @@
+[
+  {
+    "query": "Why is the checkout endpoint slow in production? Set a breakpoint on the internal pricing function and confirm with snapshot data.",
+    "should_trigger": true
+  },
+  {
+    "query": "Capture the arguments to authorize() in the FraudService and find which orderId has a duplicate paymentRef.",
+    "should_trigger": true
+  },
+  {
+    "query": "This request intermittently returns 403 in prod — instrument the auth check and compare snapshots between passing and failing calls.",
+    "should_trigger": true
+  },
+  {
+    "query": "I need to debug a live service without redeploying. Can I place a line-level breakpoint after the cache-key assignment and capture the local?",
+    "should_trigger": true
+  },
+  {
+    "query": "Use dynamic instrumentation to figure out why this Lambda is occasionally timing out.",
+    "should_trigger": true
+  },
+  {
+    "query": "Set an Application Signals breakpoint on the running order-service and capture a snapshot when the error rate spikes.",
+    "should_trigger": true
+  },
+  {
+    "query": "We can't reproduce the bug locally — it only happens on the deployed service. Put a probe on the function and capture the actual argument values.",
+    "should_trigger": true
+  },
+  {
+    "query": "Root-cause this latency regression by capturing entry/return values of the suspect method in production.",
+    "should_trigger": true
+  },
+  {
+    "query": "Deploy this Flask app to AWS with Fargate and an ALB.",
+    "should_trigger": false
+  },
+  {
+    "query": "Create a multi-tenant schema in Aurora DSQL with row-level isolation.",
+    "should_trigger": false
+  },
+  {
+    "query": "Add a static breakpoint in my local VS Code debugger and step through this function.",
+    "should_trigger": false
+  },
+  {
+    "query": "Generate technical documentation and an architecture diagram for this codebase.",
+    "should_trigger": false
+  }
+]

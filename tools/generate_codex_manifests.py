@@ -20,6 +20,7 @@ AWS_BRAND_COLOR = "#FF9900"
 CATEGORY_LABELS = {
     "ai": "AI",
     "fullstack": "Full Stack",
+    "observability": "Observability",
 }
 
 INTERFACE_METADATA = {
@@ -81,6 +82,16 @@ INTERFACE_METADATA = {
             "Recommend an AWS architecture for this repo.",
             "Estimate monthly AWS cost before generating IaC.",
             "Generate CDK to deploy this app on AWS.",
+        ],
+    },
+    "dynamic-instrumentation": {
+        "displayName": "Dynamic Instrumentation",
+        "shortDescription": "Debug running AWS services with Application Signals breakpoints and snapshots.",
+        "longDescription": "Interactive, evidence-based debugging of running AWS services with Application Signals Dynamic Instrumentation — place breakpoints on live code, capture snapshots, and root-cause issues without redeploying.",
+        "defaultPrompt": [
+            "Set a breakpoint on this running service and capture a snapshot.",
+            "Why is this request slow in production? Instrument it and confirm with data.",
+            "Debug this live service without redeploying.",
         ],
     },
     "migration-to-aws": {

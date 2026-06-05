@@ -1,0 +1,22 @@
+{
+  "name": "dynamic-instrumentation",
+  "version": "0.1.0",
+  "description": "Interactive, evidence-based debugging of running AWS services with Application Signals Dynamic Instrumentation — place breakpoints on live code, capture snapshots, and root-cause issues without redeploying.",
+  "author": {
+    "name": "Amazon Web Services"
+  },
+  "homepage": "https://github.com/awslabs/agent-plugins",
+  "repository": "https://github.com/awslabs/agent-plugins",
+  "license": "Apache-2.0",
+  "keywords": [
+    "aws",
+    "application-signals",
+    "dynamic-instrumentation",
+    "debugging",
+    "observability",
+    "breakpoint",
+    "snapshot",
+    "root-cause",
+    "cloudwatch"
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "cloudwatch-applicationsignals": {
+      "command": "uvx",
+      "args": [
+        "--from",
+        "/Users/pinxiang/Documents/di-mcp-skill/mcp/src/cloudwatch-applicationsignals-mcp-server",
+        "awslabs.cloudwatch-applicationsignals-mcp-server"
+      ],
+      "env": {
+        "AWS_REGION": "us-east-1",
+        "AWS_PROFILE": "default",
+        "MCP_DYNAMIC_INSTRUMENTATION_SNAPSHOT_LOG_GROUP": "/telemend/telemetry"
+      },
+      "timeout": 120000
+    }
+  }
+}

@@ -176,6 +176,24 @@
       "version": "1.2.0"
     },
     {
+      "category": "observability",
+      "description": "Interactive, evidence-based debugging of running AWS services with Application Signals Dynamic Instrumentation.",
+      "keywords": [
+        "aws",
+        "application-signals",
+        "dynamic-instrumentation",
+        "debugging",
+        "observability",
+        "breakpoint",
+        "snapshot",
+        "cloudwatch"
+      ],
+      "name": "dynamic-instrumentation",
+      "source": "./plugins/dynamic-instrumentation",
+      "tags": ["aws", "development", "observability", "debugging", "application-signals"],
+      "version": "0.1.0"
+    },
+    {
       "category": "ai",
       "description": "Build, train, and deploy AI models with deep AWS AI/ML expertise brought directly into your coding assistants, covering the surface area of Amazon SageMaker AI.",
       "keywords": [
