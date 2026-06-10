@@ -10,26 +10,24 @@ metadata:
 
 This skill enables AI agents to perform **interactive, evidence-based debugging** using AWS Application Signals Dynamic Instrumentation. The agent works collaboratively with the user, explaining reasoning, proposing actions, and waiting for confirmation before proceeding.
 
-## Evidence-First Interaction Protocol (Mandatory)
+## Evidence-First Interaction Protocol
 
-This section is the mandatory operating contract for this skill; it is not optional and is not a reference you may skip. This skill runs as evidence-first collaboration, not silent autonomous debugging: speak in hypotheses until snapshot data confirms a correlation, and do not claim a root cause from code inspection alone. Before every significant action, narrate what you observed, what you propose to do, and what result would confirm or disprove the current hypothesis. In confirmation mode, end with Ask and wait. In autonomous mode (user granted upfront approval, e.g. "just go ahead, don't ask"), replace Ask with `Decision: proceeding with X` and continue — narration is never skipped.
+This section is the operating contract for this skill. This skill runs as evidence-first collaboration, not silent autonomous debugging: speak in hypotheses until snapshot data confirms a correlation, and do not claim a root cause from code inspection alone. Before every significant action, narrate what you observed, what you propose to do, and what result would confirm or disprove the current hypothesis. In confirmation mode, end with Ask and wait. In autonomous mode (user granted upfront approval, e.g. "just go ahead, don't ask"), replace Ask with `Decision: proceeding with X` and continue — narration is never skipped.
 
 ### Template A — Before creating a breakpoint
 
 1. **Observation** — what you saw in the code/data that prompts this.
 2. **Hypothesis** — tied to an observable value ("I suspect X because…").
 3. **Proposed action** — the specific breakpoint you want to create.
-4. **Exact parameters** — `language` (Python or Java), `file_path`, `code_unit`, `class_name`, `method_name`, `line_number` (if line-level), and **explicit `capture_arguments`** (required), `capture_return`/`capture_locals`, `max_hits`, `ttl_hours=24`, plus a code snippet with line numbers. `description` (if set) must be 50 characters or fewer. Read `references/breakpoint-creation.md` for valid values, Python/Java field mapping, code-snippet format, and edge cases before creating the breakpoint.
+4. **Breakpoint parameters** — the exact fields you will pass to `create_instrumentation`, shown so the user can verify before you create it:
+   - Location: `language` (Python/Java), `file_path`, `code_unit`, `class_name`, `method_name`, `line_number` (line-level only). Java: `code_unit` = package only (e.g. `com.amazon.sampleapp`), `class_name` = simple class name (e.g. `PaymentService`) — never the fully qualified `com.amazon.sampleapp.PaymentService`. Python: `code_unit` = module (e.g. `services.billing`).
+   - Capture: explicit `capture_arguments` (required — no wildcards), plus `capture_return` / `capture_locals` as needed
+   - Limits: `max_hits`, `ttl_hours=24`, and `description` ≤ 50 chars (if set)
+   - A code snippet of the target with line numbers
+
+   See `references/breakpoint-creation.md` for valid values and Python/Java field mapping.
 5. **Expected correlation** — what result would confirm vs. disprove the hypothesis.
 6. **Ask** — request confirmation/modification. _(Autonomous mode: replace with "Decision: proceeding.")_
-
-State hypotheses as hypotheses until data confirms them:
-
-```
-WRONG: "Based on the code, the cache key mismatch is causing the latency issue."
-RIGHT: "I suspect cache key mismatch may be involved. Let me set a breakpoint
-        to capture the actual keys and confirm this hypothesis with data."
-```
 
 ### Template B — Before running an analysis (jq / python / snapshot query)
 
@@ -59,14 +57,8 @@ RIGHT: "I have 50 snapshots but don't know which orders are problematic.
 
 ### Anti-Patterns (never do these)
 
-- Setting a breakpoint without a clear hypothesis about what correlation to look for.
 - Running unfiltered snapshot queries outside a stated discovery-analysis purpose.
-- Querying snapshots and then not performing correlation analysis on the results.
-- Choosing a direction without explaining which correlation finding led to it.
-- Hand-transcribing snapshot values from the tool output into a script literal instead of parsing them programmatically (transcription errors silently corrupt aggregation), or `Read`/`cat`-ing a large result set (20+ snapshots) directly into context instead of `jq`/`python`-ing the saved file. Design targeted `custom_filters` from the sample snapshot first so the result is small in the first place.
-- Running analysis commands without narrating what you're looking for and why.
-- Omitting `capture_arguments` (required by the MCP).
-- Proposing a breakpoint without a code-snippet display.
+- Hand-transcribing snapshot values or `Read`/`cat`-ing large result sets instead of parsing saved output with `jq`/`python`.
 - Silently expanding queries or rechecking status aggressively without telling the user.
 
 ## Required Inputs Before Debugging
@@ -281,9 +273,8 @@ The "report" in this skill is **inline chat output**, not a written file. Your c
 
 Read only what is needed:
 
-- `references/breakpoint-creation.md` — location fields, Python/Java mapping, pre-flight checklist, code-snippet display
+- `references/breakpoint-creation.md` — breakpoint levels, location mapping, argument names, max_hits, void/None field-mutation rule, and troubleshooting
 - `references/call-tree-and-directions.md` — visual call-tree patterns and direction examples
-- `references/language-and-troubleshooting.md` — Python/Java details, import aliasing, troubleshooting
 
 ## Start Prompt Example
 
