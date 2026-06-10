@@ -1,6 +1,6 @@
-# Language Notes, Troubleshooting, and Advanced Examples
+# Language Notes and Troubleshooting
 
-Language-specific guidance, troubleshooting playbooks, and a full worked session.
+Language-specific guidance and troubleshooting playbooks.
 
 ## Language-Specific Notes
 
@@ -172,34 +172,6 @@ When building snapshot search filters, use the positional names:
 
 ## Best Practices
 
-### User Confirmation (Critical!)
-
-- **ALWAYS ask for confirmation** before creating, modifying, or deleting breakpoints
-- **ALWAYS show the full breakpoint parameters** (including `capture_arguments`) so the user can review and modify
-- **NEVER proceed autonomously** through multiple debugging steps
-- **NEVER state conclusions** without presenting the supporting snapshot data evidence first
-
-### Evidence-Based Debugging
-
-- **Hypotheses are NOT conclusions** — always phrase them as "I suspect..." or "This might be..."
-- **Conclusions require evidence** — only state root causes after showing snapshot data proof
-- **Show your data** — present tables, timestamps, and specific values to support findings
-- **Acknowledge uncertainty** — if data is inconclusive, say so and propose next steps
-
-### Breakpoint TTL
-
-- **ALWAYS set `ttl_hours=24`** when creating breakpoints
-- Debugging sessions often span multiple hours or even days
-- Short-lived breakpoints (1 hour) will expire before investigation completes
-- 24 hours provides sufficient time for iterative debugging without needing to recreate breakpoints
-
-### Capture Arguments
-
-- **ALWAYS specify `capture_arguments` explicitly** — the MCP does not infer argument names
-- Read the source file directly to discover parameter names
-- `capture_arguments=["*"]` is not supported; wildcards are stripped
-- For line-level breakpoints, also specify `capture_locals` for the variables you want to inspect
-
 ### Void / None-Return Methods That Mutate Arguments
 
 **HARD RULE: If the target method returns `void` (Java) or `None` (Python), you MUST
@@ -209,15 +181,15 @@ a method-level breakpoint to observe a mutated field.**
 **Do not rely on `capture_return` for void methods.** This is a common false assumption:
 "Java passes objects by reference, so `capture_return=true` will show the mutated field
 at method exit." **This is wrong.** For void/None methods the SDK omits the `return`
-key from the snapshot entirely — there is no `captures.return`. The `capture_arguments`
+key from the snapshot entirely — there is no `body.captures.return`. The `capture_arguments`
 snapshot reflects **entry state only**, so a field assigned inside the method still
 shows its pre-call value (`0`, `null`, or default). Setting `capture_return=true` on a
 void method does not re-capture argument fields at exit.
 
 What a method-level breakpoint on a void method actually gives you:
 
-- No `captures.return` key at all
-- The mutated field stuck at its pre-call value in `captures.arguments`
+- No `body.captures.return` key at all
+- The mutated field stuck at its pre-call value in `body.captures.entry.arguments`
 
 The ONLY way to observe the post-mutation value is a **line-level breakpoint on the
 line immediately after the assignment**, capturing the mutated object as a local:
@@ -228,7 +200,7 @@ void applyCouponDiscount(PricingContext ctx) {
     ctx.couponSavings = round(ctx.subtotal * couponRate);  // line 57
     ctx.orderAmount = ctx.orderAmount - ctx.couponSavings; // line 58  ← breakpoint here
 }
-// At line 58, ctx.couponSavings is already set — it appears in captures.lines.58.locals.ctx
+// At line 58, ctx.couponSavings is already set — it appears in body.captures.lines.58.locals.ctx
 ```
 
 **Proof (real snapshot from a method-level breakpoint on a `void` Java method with
@@ -237,15 +209,18 @@ even though the method sets it — because the snapshot is entry-state only:
 
 ```json
 {
-  "captures": {
-    "entry": {
-      "arguments": {
-        "ctx": {
-          "type": "com.amazon.sampleapp.PricingService$PricingContext",
-          "fields": {
-            "subtotal":      { "type": "java.lang.Double", "value": "299.99" },
-            "orderAmount":   { "type": "java.lang.Double", "value": "299.99" },
-            "couponSavings": { "type": "java.lang.Double", "value": "0.0" }
+  "body": {
+    "captures": {
+      "entry": {
+        "arguments": {
+          "ctx": {
+            "type": "com.amazon.sampleapp.PricingService$PricingContext",
+            "fields": {
+              "subtotal": { "type": "java.lang.Double", "value": "299.99" },
+              "orderAmount": { "type": "java.lang.Double", "value": "299.99" },
+              "couponSavings": { "type": "java.lang.Double", "value": "0.0" }
+            }
+          }
         }
       }
     }
@@ -253,7 +228,7 @@ even though the method sets it — because the snapshot is entry-state only:
 }
 ```
 
-There is no `captures.return`. `capture_return=true` was set and still produced nothing
+There is no `body.captures.return`. `capture_return=true` was set and still produced nothing
 at exit. This is why you must use a line-level breakpoint.
 
 **When to apply this pattern:**
@@ -261,222 +236,8 @@ at exit. This is why you must use a line-level breakpoint.
 - Method signature is `void` / returns `None` (this alone is enough — apply the rule)
 - The value you need is assigned inside the method, not passed in as an argument
 - Method-level breakpoint snapshot shows the field as `0`, `null`, or its default value,
-  and has no `captures.return` key
+  and has no `body.captures.return` key
 
-### Efficiency
+### Parallel Breakpoints
 
-- For latency issues, consider setting multiple breakpoints at suspected functions simultaneously
-- Compare durations across snapshots to quickly identify the slow component
-- Use `max_hits` wisely - too low may miss intermittent issues, too high may flood logs
-
-### Parallel Breakpoints Strategy
-
-Setting multiple breakpoints simultaneously is often more efficient than sequential debugging. This applies to **two key scenarios**:
-
-#### Scenario 1: Latency Investigations (compare timing)
-
-When debugging latency, set breakpoints on all suspected functions at once to compare durations:
-
-**When to use:**
-
-- The call chain has multiple branches and you don't know which is slow
-- You want to quickly narrow down which component is the bottleneck
-
-**Example**: For a user registration latency issue:
-
-```
-Set breakpoints on ALL suspected functions at once:
-1. check_username_available()  -> LocationHash: abc123
-2. hash_password()             -> LocationHash: def456
-3. create_user_record()        -> LocationHash: ghi789
-4. send_welcome_email()        -> LocationHash: jkl012
-
-Then compare durations across snapshots to find the slow one.
-```
-
-#### Scenario 2: Cache / State / Data Flow Issues (compare values)
-
-When investigating cache mismatches, data transformation bugs, or state inconsistencies, set ALL suspected breakpoints BEFORE waiting for traffic. These issues often involve comparing values across multiple functions for the same request.
-
-**When to use:**
-
-- Investigating key/hash mismatch patterns (need to see both computation and verification)
-- Debugging data transformation pipelines (need to see input/output at each stage)
-- Tracing state across multiple functions (need values from the same request)
-
-**Why parallel is critical for these issues:**
-
-- Traffic with the problematic pattern may be **intermittent** — if you set breakpoints one at a time, you may capture the first function but miss the second because the next problematic request hasn't arrived yet
-- You need data from **the same request** across multiple functions to compare values
-- Setting breakpoints sequentially wastes time waiting for traffic at each step
-
-#### Parallel vs Sequential Decision Tree
-
-```
-Is the issue about TIMING (latency)?
-  -> YES: Set parallel breakpoints on all suspected functions, compare durations
-
-Is the issue about VALUES (wrong data, cache miss, transformation bug)?
-  -> YES: Set parallel breakpoints on all functions in the data flow, compare values
-
-Is the issue about LOGIC (wrong branch, incorrect condition)?
-  -> YES: Use sequential breakpoints, trace step-by-step
-
-Do you already have a specific hypothesis about ONE function?
-  -> YES: Start with sequential on that function, expand if needed
-```
-
-**When to use sequential breakpoints:**
-
-- You already have a strong hypothesis about a single function
-- You need to see the output of one function before deciding where to look next
-- The issue is a logic error requiring step-by-step tracing through conditionals
-
-### Transparency & Reasoning
-
-- **Explain your reasoning** at every step before taking action
-- **Distinguish hypothesis from conclusion**: "I suspect X" vs "The data shows X"
-- Always record your hypothesis before setting a breakpoint
-- Explain your reasoning in the report
-- Include key snapshot data for verification
-- **Present options** when there are multiple valid next steps
-
-### Clean Up
-
-- Track all breakpoints created in the report
-- Always offer to clean up at the end
-- Use `batch_delete_instrumentations_by_scope` for bulk cleanup
-- Don't leave orphaned breakpoints
-
-### Asking for Help
-
-- If stuck after 3-4 iterations, ask the customer for guidance
-- If the problem seems to require domain knowledge, ask
-- If snapshot data is ambiguous, present findings and ask for interpretation
-
-## Example Session (Correlation-Focused)
-
-Customer: "Our monthly financial report sometimes shows negative revenue for departments that definitely have positive sales"
-
-**Step 1**: Read source code, find the report generation entry point:
-
-```python
-@app.route('/reports/monthly', methods=['POST'])
-def generate_monthly_report():
-    departments = fetch_departments(org_id)
-    report = build_department_summary(departments, start_date, end_date)
-    return format_report(report)
-```
-
-**Note**: `generate_monthly_report()` is a Flask route handler -> **auto-instrumented, skip it**
-
-**Hypothesis 1**: The issue is in `build_department_summary()` since that's where revenue calculations happen. Since the problem is intermittent ("sometimes"), this suggests an **input-problem correlation** — certain department data may trigger incorrect calculations.
-
-**Action**: Set breakpoint at `build_department_summary()` to see inputs and outputs.
-
-```python
-create_instrumentation(
-    ...,
-    method_name="build_department_summary",
-    capture_arguments=["departments", "start_date", "end_date"],
-    ...
-)
-```
-
-**Results & Correlation Analysis**:
-
-- Input `departments`: List of 12 department objects
-- Return: Report with one department showing `-$45,230` revenue
-
-**Correlation Finding**: The return value shows the problem (negative revenue). Need to look **inside** the function to find where it goes wrong.
-
-**Hypothesis 2**: Looking at the code:
-
-```python
-def build_department_summary(departments, start_date, end_date):
-    summaries = []
-    for dept in departments:
-        revenue = calculate_dept_revenue(dept.id, start_date, end_date)
-        summaries.append({"dept": dept.name, "revenue": revenue})
-    return summaries
-```
-
-The revenue comes from `calculate_dept_revenue()`. **Suspected correlation**: Certain `dept.id` values produce negative results.
-
-**Action**: Set breakpoint at `calculate_dept_revenue()` with `max_hits=20` to compare across departments.
-
-```python
-create_instrumentation(
-    ...,
-    method_name="calculate_dept_revenue",
-    capture_arguments=["dept_id", "start_date", "end_date"],
-    max_hits=20,
-    ...
-)
-```
-
-**Results (Cross-Snapshot Comparison)**:
-
-| dept_id | revenue  | duration |
-| ------- | -------- | -------- |
-| D001    | $125,000 | 45ms     |
-| D002    | $89,000  | 42ms     |
-| D003    | -$45,230 | 48ms     |
-| D004    | $210,000 | 44ms     |
-
-**Correlation Analysis**: Only `D003` returns negative. What's special about it?
-
-Looking at the snapshots more closely:
-
-- D001, D002, D004: `start_date="2024-01-01"`, `end_date="2024-01-31"`
-- D003: `start_date="2024-01-01"`, `end_date="2024-01-31"` (same dates)
-
-Dates are the same — not the differentiator. Need to look inside `calculate_dept_revenue()`.
-
-**Hypothesis 3**: Looking at the calculation code:
-
-```python
-def calculate_dept_revenue(dept_id, start_date, end_date):
-    transactions = fetch_transactions(dept_id, start_date, end_date)
-    total = 0
-    for txn in transactions:
-        if txn.type == "SALE":
-            total += txn.amount
-        elif txn.type == "REFUND":
-            total -= txn.amount
-        elif txn.type == "ADJUSTMENT":
-            total += txn.adjustment_value  # Could be negative!
-    return total
-```
-
-**Suspected correlation**: ADJUSTMENT transactions with large negative `adjustment_value` might be causing the issue.
-
-**Action**: Set line-level breakpoint at line with `txn.adjustment_value`, capturing `txn` and `total` local variables.
-
-**Results (Line-Level)**:
-
-```python
-# Snapshot: captures.lines.14.locals
-# txn.type="ADJUSTMENT", txn.adjustment_value=-180000, total=134770
-# After line: total = 134770 + (-180000) = -45230
-```
-
-**Local Variable Correlation Found**:
-
-- `txn.adjustment_value = -180000` is a massive negative adjustment
-- This single transaction flips the total from positive to negative
-- The `adjustment_value` is already negative, but code does `total += adjustment_value`
-
-**Root Cause Confirmed**: The ADJUSTMENT handling has a sign error. The `adjustment_value` field is stored as a signed value (negative for reductions), but the code adds it unconditionally. For D003, a large inventory write-off adjustment (`-$180,000`) was recorded with the correct negative sign in the database, but the code should have used `abs()` or the field should store unsigned values with a separate direction flag.
-
-**Correlation Chain**:
-
-```
-dept_id = "D003" (INPUT)
-  -> has ADJUSTMENT transaction
-  -> txn.adjustment_value = -180000 (LOCAL: already negative)
-  -> code does total += (-180000) (double-negative logic error)
-  -> final revenue = -$45,230 (RETURN: incorrect)
-```
-
-**Recommendation**: Either change the code to `total += abs(txn.adjustment_value)` if adjustments should always add, or add a `txn.direction` field and handle positive/negative adjustments explicitly. Review the data model with the finance team to clarify intended semantics.
+Usually a single, well-chosen breakpoint is enough. Set **multiple breakpoints at once** only when you genuinely don't know which of several functions is implicated — e.g. a latency chain with several branches (compare durations), or an intermittent value/cache bug where you need data from the **same request** across functions before the next problematic request arrives. If you already have a strong hypothesis about one function, start there and expand only if needed.

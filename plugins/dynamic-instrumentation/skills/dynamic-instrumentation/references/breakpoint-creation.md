@@ -1,5 +1,21 @@
 # Breakpoint Creation Reference
 
+## Two Instrumentation Levels
+
+A breakpoint targets one of two levels, decided by whether you set `line_number`:
+
+- **Method-level** (set `method_name`, omit `line_number`): captures at function entry and
+  exit — `capture_arguments`, `capture_return` (return value + throwable), and execution
+  duration. Use for "what went in / what came out / how long." `capture_locals` does not
+  apply at this level.
+- **Line-level** (set `line_number`, 1-based): captures the local variables in scope **at
+  that line** via `capture_locals`. Use to inspect intermediate state mid-function (after an
+  assignment, at a branch). No return value or duration is captured.
+
+Rule of thumb: start method-level to bracket a function; drop to line-level when you need a
+specific intermediate value — and for void/`None` methods that mutate a field (see
+`language-and-troubleshooting.md`).
+
 ## Breakpoint Location Fields
 
 - `file_path`: source file path in the running application.
@@ -20,17 +36,14 @@
 
 ### Pre-flight checklist
 
-Before creating a breakpoint, verify:
+Before creating a breakpoint, read the relevant source files and verify:
 
 1. `file_path` matches deployed runtime source path.
 2. `code_unit` matches module/package exactly.
 3. `class_name` is simple name for Java (not FQCN).
 4. `method_name` matches executed symbol name.
 5. `line_number` is executable code if line-level.
-6. `ttl_hours=24` is set.
-7. `capture_arguments` lists correct parameter names.
-
-If uncertain, read the source file directly to inspect it first.
+6. `capture_arguments` lists correct parameter names.
 
 ### max_hits Exhaustion
 

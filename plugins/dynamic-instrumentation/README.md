@@ -16,10 +16,13 @@ Interactive, evidence-based debugging of **running** AWS services using AWS Appl
 
 ### MCP setup (required)
 
-The DI tools depend on a **private Application Signals service model** (`api_version 2024-04-15`) and a `DYNAMIC_INSTRUMENTATION_ENDPOINT_URL`. They are **not** in the public release, so the bundled `.mcp.json` is a template — point it at a **local checkout** of the DI-enabled `cloudwatch-applicationsignals-mcp-server`:
+The DI tools depend on a **private Application Signals service model** (`api_version 2024-04-15`). It is **not** in the public release, so the bundled `.mcp.json` is a template — point it at a **local checkout** of the DI-enabled `cloudwatch-applicationsignals-mcp-server`:
 
 1. Edit `.mcp.json` `args` → replace `/absolute/path/to/cloudwatch-applicationsignals-mcp-server` with your local source path.
-2. Set env vars: `AWS_REGION`, `AWS_PROFILE`, `DYNAMIC_INSTRUMENTATION_ENDPOINT_URL`.
+2. Set env vars:
+   - `AWS_REGION`, `AWS_PROFILE` — standard AWS credential resolution.
+   - `MCP_DYNAMIC_INSTRUMENTATION_SNAPSHOT_LOG_GROUP` — the CloudWatch log group your snapshots are written to (defaults to `/telemend/telemetry`). Set this if your snapshots land elsewhere.
+   - `DYNAMIC_INSTRUMENTATION_ENDPOINT_URL` _(optional)_ — forces an Application Signals API endpoint override. If unset, the boto3 clients use normal AWS endpoint resolution.
 
 Without the DI-enabled build, the 11 DI tools will not be exposed and the skill cannot run.
 

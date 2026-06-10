@@ -136,7 +136,7 @@ submit_payment()
 
 ### Including in Reports
 
-Add a "Call Tree" section to your debugging report:
+Include a "Call Tree" in your inline closure summary:
 
 ```markdown
 ## Call Tree
@@ -157,13 +157,13 @@ submit_payment() [entry - auto-instrumented]
 
 ---
 
-## Debugging Directions
+## Connecting the Tree to Direction Choices
 
-Direction choices are defined in SKILL.md under "Direction Choices — Where to Go Next". This reference file focuses on **visual call-tree patterns** for communicating investigation progress.
+Use the call tree to choose the next move, not just to display progress:
 
-For a quick reminder, the directions are:
+- `X` on suspicious **inputs/arguments** -> go **upstream** to find who passed the bad value.
+- `X` on **return/output** with inputs that look correct -> go **downstream** into the function's internal calls.
+- `?` around a branch, assignment, or intermediate value inside the current function -> go **line-level** to capture locals at that point.
+- Mixed `OK` and `X` outcomes across repeated snapshots with no single obvious cause -> go **multi-snapshot** and compare good vs bad cases.
 
-- **Upstream** — suspicious inputs, find who passed them
-- **Downstream** — correct inputs but wrong output, go inside
-- **Line-level** — need intermediate state within the function
-- **Multi-snapshot** — intermittent issue, compare good vs bad cases
+The tree records the current verdict. The next direction should follow from where the evidence first turns suspicious.
