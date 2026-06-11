@@ -159,11 +159,8 @@ submit_payment() [entry - auto-instrumented]
 
 ## Connecting the Tree to Direction Choices
 
-Use the call tree to choose the next move, not just to display progress:
-
-- `X` on suspicious **inputs/arguments** -> go **upstream** to find who passed the bad value.
-- `X` on **return/output** with inputs that look correct -> go **downstream** into the function's internal calls.
-- `?` around a branch, assignment, or intermediate value inside the current function -> go **line-level** to capture locals at that point.
-- Mixed `OK` and `X` outcomes across repeated snapshots with no single obvious cause -> go **multi-snapshot** and compare good vs bad cases.
-
-The tree records the current verdict. The next direction should follow from where the evidence first turns suspicious.
+Use the call tree to choose the next move, not just to display progress. The node where the
+tree first turns suspicious (`X` or `?`) determines the next direction — look it up in the
+**Correlate → Decide** table in `SKILL.md`. In short: an `X` on inputs sends you upstream, an
+`X` on the return sends you downstream, a `?` on an intermediate value sends you line-level,
+and mixed `OK`/`X` across runs sends you to multi-snapshot comparison.
