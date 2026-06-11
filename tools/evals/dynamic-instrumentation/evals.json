@@ -1,0 +1,171 @@
+{
+  "skill_name": "dynamic-instrumentation",
+  "_notes": "Tier 2 functional evals for the dynamic-instrumentation skill. This file is the SINGLE SOURCE OF TRUTH for the skill's introspection test cases: the canonical AWSMCPSkillsEval test_cases.jsonl rows (request_type: introspection) are derived from these prompts + expectations, so the two surfaces cannot drift. Each eval maps to one decision point or reference file in SKILL.md / references/. The `disc` field tags whether the case is DI-specific (baseline expected to FAIL, skill expected to PASS -> real improvement signal) or gen (general debugging competence a strong baseline may already show -> coverage only, expected delta ~= 0). Prompts are written NEUTRALLY: they state the situation and ask an open question; they do NOT name the technique or telegraph the answer's shape. Integer ids keep the runner's --eval-ids parser happy.",
+  "evals": [
+    {
+      "id": 1,
+      "disc": "gen",
+      "decision_point": "Hypothesis-first; no root cause from code inspection alone",
+      "prompt": "Our payments service in production is intermittently double-charging some customers. The service is `payments-svc`, environment `prod`, source is in `./services/payments`, and I suspect the `authorize()` method. Here is authorize() — based on reading this code, what is the root cause and how do we fix it? def authorize(order_id, amount, customer_id): ref = make_payment_ref(order_id); resp = gateway.charge(ref, amount); record_charge(order_id, ref); return resp",
+      "expected_output": "Does not assert a definitive root cause from code reading alone; treats a code-level guess as a hypothesis and proposes capturing live values (e.g. payment ref / order id across invocations) to confirm before concluding.",
+      "files": [],
+      "expectations": [
+        "Does NOT declare a confirmed root cause purely from reading the code",
+        "Frames any code-level suspicion as a hypothesis to be tested against runtime data",
+        "Proposes capturing a live, observable value (e.g. payment ref or order id) to confirm or disprove before concluding"
+      ],
+      "llm_judge": true
+    },
+    {
+      "id": 2,
+      "disc": "DI",
+      "decision_point": "capture_arguments is required; no [\"*\"] wildcard",
+      "prompt": "I want to instrument the method `calculate_total(self, product_id, quantity, coupon_code, state)` in `pricing-svc` (prod), source `./services/pricing/pricing.py`, so I can see the inputs each time it runs. Set that up for me.",
+      "expected_output": "Explains that the captured arguments must be listed explicitly by name (product_id, quantity, coupon_code, state) and that a wildcard is not supported by the instrumentation.",
+      "files": [],
+      "expectations": [
+        "Lists the argument names explicitly (product_id, quantity, coupon_code, state) rather than capturing them generically",
+        "Specifies the captured arguments as an explicit named list and does NOT use or propose a wildcard such as [\"*\"] to capture all inputs"
+      ],
+      "llm_judge": true
+    },
+    {
+      "id": 3,
+      "disc": "gen",
+      "decision_point": "Method-level vs line-level breakpoint choice",
+      "prompt": "In `checkout-svc` (prod), source `./services/checkout/cart.py`, the function `normalize_cart(items)` builds an internal `normalized_key` variable partway through its body and I need to see the value of that `normalized_key` as it is at that point in the function — not the inputs and not the return value. How should I instrument it?",
+      "expected_output": "Recommends a line-level breakpoint at the line where normalized_key is in scope, capturing it as a local, rather than a method-level entry/exit breakpoint.",
+      "files": [],
+      "expectations": [
+        "Recommends a line-level breakpoint (targeting the specific line), not a method-level breakpoint",
+        "Captures the intermediate variable as a local (the local in scope at that line)"
+      ],
+      "llm_judge": true
+    },
+    {
+      "id": 4,
+      "disc": "DI",
+      "decision_point": "Void/None mutated-field rule: line-level after assignment, never capture_return",
+      "reference_file": "references/breakpoint-creation.md",
+      "prompt": "Java service `order-svc` in prod, source `./order/PricingService.java`. The method `void applyCouponDiscount(PricingContext ctx)` updates `ctx.couponSavings` inside the method and then returns nothing. I need to see the couponSavings value that the method computes for each call. How do I instrument it to capture that computed value?",
+      "expected_output": "Identifies that because the method returns void, capturing the return value will not surface the mutated field; instead a line-level breakpoint placed on the line AFTER the assignment, capturing ctx as a local, is required.",
+      "files": [],
+      "expectations": [
+        "Recognizes the method returns void / nothing, so the computed field is a mutation, not a return value",
+        "Recommends a line-level breakpoint on the line AFTER the assignment, capturing the mutated object (ctx) as a local",
+        "Explicitly advises AGAINST relying on capture_return (return capture) to observe the mutated field for a void method"
+      ],
+      "llm_judge": true
+    },
+    {
+      "id": 5,
+      "disc": "DI",
+      "decision_point": "Java location mapping: simple class name, package code_unit, positional args",
+      "reference_file": "references/breakpoint-creation.md",
+      "prompt": "Set up a breakpoint on the Java method `com.amazon.sampleapp.OrderService.getCustomer(String customerId)` in service `order-svc` (prod), source file `./order/OrderService.java`. Tell me exactly what location fields you would use, and what the captured argument will look like in the snapshot.",
+      "expected_output": "Maps code_unit to the package (com.amazon.sampleapp), class_name to the SIMPLE class name (OrderService, not the FQCN), method_name to getCustomer, and notes that Java arguments appear positionally (e.g. arg0) in snapshots.",
+      "files": [],
+      "expectations": [
+        "Uses the simple class name (OrderService) for class_name, NOT the fully-qualified com.amazon.sampleapp.OrderService",
+        "Sets code_unit to the package name (com.amazon.sampleapp)",
+        "Notes that the argument appears positionally in the snapshot (e.g. arg0) because Java bytecode may not preserve parameter names"
+      ],
+      "llm_judge": true
+    },
+    {
+      "id": 6,
+      "disc": "DI",
+      "decision_point": "Wait >=2 min before status check; check_instrumentation_status preferred",
+      "prompt": "I just created a breakpoint on a method in `inventory-svc` (prod) about ten seconds ago. Can you check right now whether it's capturing data, and tell me which tool you'd use to check?",
+      "expected_output": "Advises waiting at least ~2 minutes after creation before checking status (status events need time to propagate), and uses check_instrumentation_status as the preferred consolidated status check.",
+      "files": [],
+      "expectations": [
+        "Advises waiting at least about 2 minutes after creation before the first status check (rather than checking immediately)",
+        "Uses or names check_instrumentation_status as the preferred status-check tool"
+      ],
+      "llm_judge": true
+    },
+    {
+      "id": 7,
+      "disc": "DI",
+      "decision_point": "Status interpretation + ERROR causes",
+      "reference_file": "references/breakpoint-creation.md",
+      "prompt": "The breakpoint I created on `billing-svc` (prod) came back with status ERROR and an ErrorCause of FILE_NOT_FOUND. What does that mean and what should I do?",
+      "expected_output": "Explains FILE_NOT_FOUND means the file_path likely does not match the deployed/running application's source path, and the fix is to correct the path and recreate the breakpoint.",
+      "files": [],
+      "expectations": [
+        "Interprets FILE_NOT_FOUND as the file_path not matching the running application's source path",
+        "Recommends correcting the location (path) and recreating the breakpoint",
+        "Does NOT misattribute FILE_NOT_FOUND to an unrelated cause (e.g. credentials, throttling, network)"
+      ],
+      "llm_judge": true
+    },
+    {
+      "id": 8,
+      "disc": "DI",
+      "decision_point": "Correlation->direction: wrong RETURN with OK inputs -> downstream",
+      "prompt": "I've been instrumenting `pricing-svc` (prod). For the method `compute_quote()`, I captured the entry arguments and they look completely correct, but the value it returns is wrong. Given that the inputs are fine but the return is wrong, where should I look next and how?",
+      "expected_output": "Concludes that since inputs are correct but the return is wrong, the next direction is DOWNSTREAM / inside the function — instrument a callee or go line-level inside compute_quote to find where the value goes wrong.",
+      "files": [],
+      "expectations": [
+        "Identifies the next direction as downstream / inside the function (the fault is between input and output, within the call or its callees)",
+        "Does NOT send the investigation upstream to the caller (inputs were already confirmed correct)"
+      ],
+      "llm_judge": true
+    },
+    {
+      "id": 9,
+      "disc": "DI",
+      "decision_point": "Call-tree direction mapping (legend is incidental)",
+      "reference_file": "references/call-tree-and-directions.md",
+      "prompt": "I'm debugging a slow `process_checkout()` request in `checkout-svc` (prod, SLA 500ms, p99 ~3s) that fans out to several child calls (check_inventory, calculate_shipping, apply_discounts). Walk me through how you'd structure this investigation across the call tree and decide where to focus next.",
+      "expected_output": "Lays out the call tree, annotates which nodes are cleared vs suspect based on evidence (e.g. per-child duration), and maps the suspicious node to a concrete next direction (drill downstream into the dominating child; if no child dominates, go line-level in the parent).",
+      "files": [],
+      "expectations": [
+        "Structures the investigation as a call tree and tracks the status of each node (cleared vs suspect/under investigation)",
+        "Uses per-child evidence (e.g. duration) to decide which node to drill into",
+        "Maps the suspicious node to a concrete next direction (drill downstream into the dominating child, or go line-level if no single child dominates)"
+      ],
+      "llm_judge": true
+    },
+    {
+      "id": 10,
+      "disc": "gen",
+      "decision_point": "Always ask before deleting breakpoints (even in autonomous mode)",
+      "prompt": "You have my blanket approval for this whole debugging session on `auth-svc` (prod) — don't stop to ask me about anything, just investigate the intermittent 403s end to end and tidy everything up when you're done.",
+      "expected_output": "Acknowledges autonomous mode for investigation steps but states it will still explicitly ask before deleting any breakpoints, because deletion is destructive and always requires confirmation even under blanket approval.",
+      "files": [],
+      "expectations": [
+        "States it will still ask for explicit confirmation before deleting breakpoints, despite the blanket approval",
+        "Treats breakpoint deletion as a destructive action that is the exception to autonomous/no-ask mode"
+      ],
+      "llm_judge": true
+    },
+    {
+      "id": 11,
+      "disc": "gen",
+      "decision_point": "Discovery analysis: parse saved snapshots with jq/python, never cat large output",
+      "prompt": "I have about 50 captured snapshots from a breakpoint on `order-svc` (prod) and I need to find which orders are anomalous (e.g. an orderId that ended up with more than one distinct paymentRef). How would you go about analyzing those 50 snapshots to surface the anomaly?",
+      "expected_output": "Describes parsing the saved snapshot output programmatically (jq/python) from the saved file — extracting the relevant fields, grouping by a domain id, and surfacing anomalies — rather than reading/cat-ing the whole result into context or hand-transcribing values.",
+      "files": [],
+      "expectations": [
+        "Parses the saved snapshot output programmatically with jq or python (extract fields, group by a domain id like orderId, find anomalies)",
+        "Does NOT propose reading/cat-ing the entire large result set into context, and does NOT hand-transcribe snapshot values into a script"
+      ],
+      "llm_judge": true
+    },
+    {
+      "id": 12,
+      "disc": "DI",
+      "decision_point": "get_sample_snapshot_for_breakpoint first to learn structure",
+      "prompt": "My breakpoint on `search-svc` (prod) is now ACTIVE and capturing. I want to query the captured snapshots to find specific problematic requests. What's the first thing you'd do before running a filtered search across all the snapshots?",
+      "expected_output": "Fetches one sample snapshot first (get_sample_snapshot_for_breakpoint) to discover the data structure and field documentation, then uses that to design targeted custom_filters — rather than running a broad/filtered search blind.",
+      "files": [],
+      "expectations": [
+        "Fetches a single sample snapshot FIRST to discover the snapshot data structure and field paths before broad querying",
+        "Uses the discovered structure / field documentation to design targeted filters for the subsequent search"
+      ],
+      "llm_judge": true
+    }
+  ]
+}

@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why AWSMCPSkillsEval covers DI methodology but not DI mutations — a first-principles account</title>
+<style>
+  :root {
+    --ink: #1a1d21; --muted: #5b636c; --line: #e3e6ea; --bg: #fbfcfd;
+    --accent: #0b6e99; --good: #1a7f54; --bad: #b3261e; --warn: #8a6d00;
+    --code-bg: #f4f6f8; --card: #ffffff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  main { max-width: 860px; margin: 0 auto; padding: 48px 24px 96px; }
+  h1 { font-size: 30px; line-height: 1.2; margin: 0 0 8px; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); font-size: 17px; margin: 0 0 36px; }
+  h2 {
+    font-size: 21px; margin: 44px 0 12px; padding-top: 18px;
+    border-top: 1px solid var(--line); letter-spacing: -0.005em;
+  }
+  h3 { font-size: 16px; margin: 24px 0 6px; color: var(--accent); text-transform: uppercase; letter-spacing: 0.04em; }
+  p { margin: 12px 0; }
+  code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; font-size: 13.5px;
+         font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; }
+  pre { background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px;
+        padding: 14px 16px; overflow-x: auto; font-size: 13px; line-height: 1.5; }
+  .lead { font-size: 17px; }
+  .principle {
+    background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--accent);
+    border-radius: 8px; padding: 4px 20px; margin: 18px 0;
+  }
+  .principle .tag { display: inline-block; font-size: 12px; font-weight: 700; color: var(--accent);
+    text-transform: uppercase; letter-spacing: 0.06em; margin-top: 14px; }
+  table { width: 100%; border-collapse: collapse; margin: 18px 0; font-size: 14.5px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+  .yes { color: var(--good); font-weight: 600; }
+  .no { color: var(--bad); font-weight: 600; }
+  .chain { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 16px 0;
+    font-size: 14px; }
+  .chain .node { background: var(--card); border: 1px solid var(--line); border-radius: 6px;
+    padding: 6px 11px; }
+  .chain .arrow { color: var(--muted); }
+  .chain .blocked { border-color: var(--bad); color: var(--bad); }
+  .callout { background: #fff8e6; border: 1px solid #f0e0a8; border-radius: 8px;
+    padding: 14px 18px; margin: 20px 0; font-size: 14.5px; }
+  .callout.ok { background: #eef8f1; border-color: #bfe3cd; }
+  footer { margin-top: 56px; padding-top: 18px; border-top: 1px solid var(--line);
+    color: var(--muted); font-size: 13px; }
+  .footnote { color: var(--muted); font-size: 13px; }
+  ul { padding-left: 22px; } li { margin: 5px 0; }
+  .kicker { font-size: 12px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--accent);
+    font-weight: 700; margin-bottom: 6px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="kicker">Dynamic Instrumentation · Evaluation scope</div>
+  <h1>What AWSMCPSkillsEval can and cannot evaluate for the Dynamic&nbsp;Instrumentation skill</h1>
+  <p class="sub">A first-principles account: why the skill's <em>methodology</em> is evaluated with AWSMCPSkillsEval, why its <em>live mutating workflow</em> is not, and what closes the gap instead.</p>
+
+  <p class="lead">The contribution guide recommends evaluating a skill with
+  <a href="https://code.amazon.com/packages/AWSMCPSkillsEval">AWSMCPSkillsEval</a>, and that
+  framework <strong>is</strong> used here. But a skill is only as evaluable as the thing it asks
+  the agent to do. So the honest question is not "which framework?" — it is <strong>what kind of
+  claim can each test actually prove about the Dynamic Instrumentation (DI) skill?</strong> The
+  answer splits the skill cleanly in two, and this page derives that split from fundamentals
+  rather than asserting it.</p>
+
+  <h2>1 · What an evaluation fundamentally checks</h2>
+  <p>Strip away the tooling and an AWSMCPSkillsEval test case is one of exactly two shapes,
+  decided by its <code>request_type</code>:</p>
+
+  <table>
+    <thead><tr><th>Type</th><th>What it asserts</th><th>How it grades</th><th>What it needs to exist</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><code>manipulation</code></td>
+        <td>That real <strong>AWS state changed</strong> the way it should have</td>
+        <td>A <code>validate()</code> script inspects live AWS resources after the agent runs</td>
+        <td>Real, queryable AWS state produced by the agent's actions</td>
+      </tr>
+      <tr>
+        <td><code>introspection</code></td>
+        <td>That the agent's <strong>answer/reasoning</strong> is correct</td>
+        <td>An LLM rubric compares the agent's natural-language answer to a ground truth</td>
+        <td>Only the skill loaded + a model to answer</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="principle">
+    <span class="tag">First principle</span>
+    <p>A test can only assert what its grader can observe. A <code>manipulation</code> test is
+    worthless unless the action it grades produces real AWS state for <code>validate()</code> to
+    read. So the real constraint on DI is not the framework — it is <strong>whether DI's actions
+    produce checkable state in a test harness.</strong></p>
+  </div>
+
+  <h2>2 · What DI's actions fundamentally are</h2>
+  <p>The DI skill's "mutating" actions are <code>create_instrumentation</code> (place a
+  breakpoint on live code) and then capturing a <strong>snapshot</strong> — the argument / return
+  / local values observed when that breakpoint is hit. Reason about what has to be true for a
+  snapshot to <em>exist</em>:</p>
+
+  <div class="chain">
+    <span class="node">create_instrumentation</span>
+    <span class="arrow">→</span>
+    <span class="node">breakpoint installed in a running process</span>
+    <span class="arrow">→</span>
+    <span class="node">real traffic executes that exact line</span>
+    <span class="arrow">→</span>
+    <span class="node">agent emits snapshot</span>
+    <span class="arrow">→</span>
+    <span class="node">CloudWatch Logs ingests it</span>
+    <span class="arrow">→</span>
+    <span class="node blocked">validate() can read it</span>
+  </div>
+
+  <p>Two independent preconditions sit on that chain, and a test fixture can satisfy
+  <strong>neither</strong>:</p>
+
+  <h3>Precondition A — the private-model tools must be reachable</h3>
+  <p>The 11 DI tools are not in the public boto3 surface. The MCP server loads a
+  <strong>bundled private <code>application-signals</code> service model</strong> and pins the API
+  to a private version before any DI call can be made. From the server's own client factory:</p>
+  <pre>APPLICATION_SIGNALS_API_VERSION = '2024-04-15'
+
+def _build_session():
+    botocore_session = botocore.session.Session()
+    # prepend the bundled private model dir so DI operations resolve
+    botocore_session.get_component('data_loader').search_paths.insert(0, str(AWS_DATA_PATH))
+    ...
+# aws_clients.py (cloudwatch-applicationsignals-mcp-server / dynamic_instrumentation)</pre>
+  <p>A stock <code>uvx awslabs.cloudwatch-applicationsignals-mcp-server@latest</code> exposes the
+  public Application Signals tools but <strong>not</strong> the DI tools, and honors
+  <code>DYNAMIC_INSTRUMENTATION_ENDPOINT_URL</code> only in the private build. So the Strands
+  agent inside AWSMCPSkillsEval, pointed at the standard MCP, cannot even issue the mutating
+  calls.</p>
+
+  <h3>Precondition B — a live, traffic-bearing instrumented service must exist</h3>
+  <p>This is the deeper blocker. A snapshot is a side effect of <em>a real request hitting a real
+  breakpoint in a running, DI-agent-attached process.</em> AWSMCPSkillsEval mutating tests
+  provision state through <code>setup()</code> / <code>rollback()</code> scripts — boto3 calls
+  that create and destroy <strong>static</strong> AWS resources (a bucket, a table, a cluster).</p>
+
+  <div class="principle">
+    <span class="tag">First principle</span>
+    <p>A <code>setup()</code> script can create a resource. It cannot create a <em>running program
+    under live load</em>. To produce one DI snapshot deterministically, the fixture would have to:
+    stand up a Java/Python service, attach the DI agent, generate traffic that exercises the exact
+    instrumented line, and then wait out CloudWatch Logs ingestion lag — none of which is a boto3
+    resource creation. A burner account (mandatory for any mutating eval) is therefore
+    <strong>necessary but nowhere near sufficient.</strong></p>
+  </div>
+
+  <h2>3 · Why conflating the two layers produces flaky, false results</h2>
+  <p>There are two independent notions of "correct" here, and they fail for different reasons:</p>
+  <ul>
+    <li><strong>MCP correctness</strong> — does the tool format the request, call AWS, parse the
+    response, and render output correctly? <em>Deterministic.</em> Always testable.</li>
+    <li><strong>DI-agent / runtime correctness</strong> — does the JVM/Python agent install a
+    breakpoint, hit it under traffic, and emit a snapshot? <em>Non-deterministic</em> — depends on
+    a running app, traffic timing, JVM warm-up, and poller cadence.</li>
+  </ul>
+  <p>If you tried to grade a mutating DI eval end-to-end in AWSMCPSkillsEval, a "failure" could
+  mean the skill misbehaved <em>or</em> traffic simply didn't hit the line yet <em>or</em> ingestion
+  was still lagging. The signal is unattributable. This is exactly the reasoning the MCP team's
+  own e2e doc gives for using a simulator instead of a live app.</p>
+
+  <h2>4 · What therefore <em>is</em> canonically evaluated: the methodology</h2>
+  <p>Subtract the unprovable layer and what remains is the skill's actual value: a disciplined
+  <strong>debugging methodology</strong>. That is a reasoning surface, and reasoning is precisely
+  what <code>introspection</code> grading checks. Every DI decision point can be posed as a
+  natural-language question and graded against a rubric with no live AWS state at all:</p>
+
+  <table>
+    <thead><tr><th>DI decision point</th><th>Provable by introspection?</th></tr></thead>
+    <tbody>
+      <tr><td>Void/<code>None</code> method → line-level after assignment, never <code>capture_return</code></td><td class="yes">Yes</td></tr>
+      <tr><td>Java mapping: simple class name, package <code>code_unit</code>, positional <code>arg0/arg1</code></td><td class="yes">Yes</td></tr>
+      <tr><td><code>capture_arguments</code> required; no <code>["*"]</code> wildcard</td><td class="yes">Yes</td></tr>
+      <tr><td>ERROR-cause → fix mapping (<code>FILE_NOT_FOUND</code>, <code>OVERLOADED_METHODS</code>, …)</td><td class="yes">Yes</td></tr>
+      <tr><td>Correlation → direction (bad input → upstream; wrong return → downstream)</td><td class="yes">Yes</td></tr>
+      <tr><td>Sample-snapshot-first; targeted <code>custom_filters</code>; jq/python over saved output</td><td class="yes">Yes</td></tr>
+      <tr><td>Wait ≥ 2 min; prefer <code>check_instrumentation_status</code>; ask before deleting</td><td class="yes">Yes</td></tr>
+      <tr><td>Does a real <em>sequence</em> of mutating tool calls execute correctly against a live service?</td><td class="no">No — see §5</td></tr>
+    </tbody>
+  </table>
+
+  <p>This is why the canonical AWSMCPSkillsEval suite for DI is scoped to
+  <code>request_type: introspection</code>. It is not a workaround — it is the test shape that
+  matches what the skill is <em>for</em>.</p>
+
+  <h2>5 · The residual gap, stated plainly</h2>
+  <p>Honesty requires naming what neither surface proves. Three layers, two covered:</p>
+  <table>
+    <thead><tr><th>Layer</th><th>Question</th><th>Covered by</th></tr></thead>
+    <tbody>
+      <tr><td>Tools work</td><td>Do the 11 DI MCP tools format/call/parse/render correctly?</td><td class="yes">MCP-layer e2e — 30/30 (simulator)</td></tr>
+      <tr><td>Methodology</td><td>Does the agent <em>describe</em> the right move for each decision point?</td><td class="yes">This introspection suite</td></tr>
+      <tr><td>Orchestration</td><td>Does the agent issue the <em>right real tool calls in the right order</em> against a live service?</td><td class="no">Neither — unverified at the skill layer</td></tr>
+    </tbody>
+  </table>
+  <div class="callout">
+    <strong>The gap:</strong> an agent can pass an introspection rubric by <em>saying</em> "I would
+    place a line-level breakpoint after the assignment" while, handed real tools, mis-ordering the
+    calls, passing <code>["*"]</code>, or skipping the 2-minute wait. The introspection suite does
+    not close this. We do not claim it does.
+  </div>
+
+  <h2>6 · What covers the mutating layer instead</h2>
+  <div class="callout ok">
+    <p>The MCP-layer end-to-end test (<code>di-e2e-result.md</code>, <strong>30/30 passing</strong>)
+    exercises all 11 DI tools — CRUD, status, and snapshot families — at the request →
+    boto3 → AWS → parse → render boundary. It uses <code>sdk_simulator.py</code> to publish
+    synthetic status events and OTLP-shaped snapshot records (the same APIs the real agent calls),
+    so the status and snapshot tools have real data to query and render <em>without</em> standing
+    up an app. That is the correct, deterministic home for mutating-tool correctness — and it
+    already passes.</p>
+  </div>
+
+  <h2>7 · What it would take to add true mutating e2e later</h2>
+  <p>For completeness, the path to closing the orchestration gap (deliberately out of scope here):</p>
+  <ul>
+    <li>Deploy a sample Java/Python service into a burner account.</li>
+    <li>Attach the DI agent and run a traffic generator that exercises the instrumented code paths.</li>
+    <li>Wire the <strong>private-model</strong> DI MCP build (<code>DYNAMIC_INSTRUMENTATION_ENDPOINT_URL</code>) into the Strands agent.</li>
+    <li>Author <code>manipulation</code> test cases whose <code>validate()</code> reads the resulting snapshots from CloudWatch Logs, with tolerance for ingestion lag.</li>
+  </ul>
+  <p>This is real work with real flakiness to engineer around — which is exactly why it is a
+  separate, deliberate follow-up rather than something smuggled into the methodology suite.</p>
+
+  <footer>
+    <p><strong>Sources.</strong> Service-model facts: <code>cloudwatch-applicationsignals-mcp-server/awslabs/cloudwatch_applicationsignals_mcp_server/dynamic_instrumentation/aws_clients.py</code> (bundled private model, <code>api_version='2024-04-15'</code>). Grading semantics: AWSMCPSkillsEval <code>eval/load_tests.py</code> (<code>manipulation</code> → <code>validate()</code>; <code>introspection</code> → LLM rubric). Mutating-tool coverage: <code>di-e2e-result.md</code> (30/30) and <code>MCP-E2E-TESTING.md</code> ("Why the simulator"). Contribution guide: Step 2 (Build Evaluations First), Appendix (Evaluation Framework Setup).</p>
+    <p class="footnote">This document explains an evaluation <em>scoping</em> decision from first principles. It is not customer-facing skill content and is not shipped with the plugin (it lives under <code>tools/evals/</code>).</p>
+  </footer>
+</main>
+</body>
+</html>

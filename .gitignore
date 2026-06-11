@@ -31,3 +31,9 @@ Thumbs.db
 
 # Claude
 .claude/settings.local.json
+
+# Compound-engineering workflow scratch artifacts (plans, brainstorms, research scratch)
+# These are internal planning docs, not contribution deliverables.
+docs/plans/
+docs/brainstorms/
+.context/

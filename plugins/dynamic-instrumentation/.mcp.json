@@ -9,8 +9,7 @@
       ],
       "env": {
         "AWS_REGION": "us-east-1",
-        "AWS_PROFILE": "default",
-        "MCP_DYNAMIC_INSTRUMENTATION_SNAPSHOT_LOG_GROUP": "/telemend/telemetry"
+        "AWS_PROFILE": "default"
       },
       "timeout": 120000
     }
