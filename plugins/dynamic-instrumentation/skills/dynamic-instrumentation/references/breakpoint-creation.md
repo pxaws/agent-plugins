@@ -18,6 +18,36 @@ Rule of thumb: start method-level to bracket a function; drop to line-level when
 specific intermediate value — and for void/`None` methods that mutate a field (see
 "Void / None-Return Mutated Fields" below).
 
+## BREAKPOINT vs PROBE
+
+`instrumentation_type` is `BREAKPOINT` (the default choice) or `PROBE`:
+
+- **BREAKPOINT** — capture-limited by `max_hits` (default `100`); transitions to DISABLED once
+  reached. Expires automatically at `ttl_hours` (set `ttl_hours = 24`). Use for a bounded
+  investigation.
+- **PROBE** — **method/function-level only** (`line_number` is ignored), and **not supported for
+  JavaScript**. Has **no `max_hits`** (fires on every hit), which suits long-running observation.
+  The trade-off: **a PROBE never expires on its own — `ttl_hours` is ignored — so you MUST delete
+  it explicitly when done.** Don't rely on the 24h TTL to clean it up.
+
+## Scoping to specific instances — `attribute_filters`
+
+To apply a breakpoint only to certain service instances (e.g. one version or deployment), pass
+`attribute_filters`: a list of groups, each a dict of OpenTelemetry resource-attribute names to
+**exact-match** values (no wildcards/patterns), e.g.
+`[{"service.version": "1.2.0", "deployment.environment": "prod"}]`. Conditions are AND-ed within a
+group and groups are OR-ed together; up to 10 groups, keys 1–50 chars and values 1–100 chars. Omit
+to apply to all instances.
+
+## Capture-limit fields
+
+When snapshot values come back truncated, raise the matching limit (all optional):
+`max_string_length` (string truncation), `max_collection_width` (collection width),
+`max_collection_depth` (nested collection depth), `max_object_depth` (object traversal depth),
+`max_fields_per_object` (object field count), `max_stack_frames` / `max_stack_trace_size` (stack
+capture). `capture_stack_trace` toggles stack capture (on by default). For truncated Java
+`Map`/`HashMap` contents, raise `max_object_depth` / `max_collection_width`.
+
 ## Location Fields
 
 - `file_path`: source file path in the running application.
@@ -123,8 +153,9 @@ The MCP requires explicit `capture_arguments` — it does not infer them.
 parameter names explicitly in `capture_arguments`.
 
 **Java — positional names in snapshots:** Java bytecode does not always preserve parameter
-names. In snapshots, arguments appear as **positional** names (`arg0`, `arg1`, ...) regardless
-of what you pass to `capture_arguments`. Map them by position to the signature:
+names, so arguments **may** appear as **positional** names (`arg0`, `arg1`, ...) in snapshots
+rather than by the names you pass to `capture_arguments`. When they do, map them by position to
+the signature:
 
 ```
 # Method signature:
